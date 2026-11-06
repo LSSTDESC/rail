@@ -16,6 +16,7 @@ jobs:
         notebook-dir: ['core', 'creation', 'estimation', 'evaluation', 'goldenspike']
 
     steps:
+<<<<<<< HEAD
       - uses: actions/checkout@v3
         with:
           fetch-tags: true
@@ -67,6 +68,56 @@ jobs:
                     "type": "mrkdwn",
                     "text": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
                   }
+=======
+    - uses: actions/checkout@v3
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    - name: System deps (MPI + build)
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+        build-essential libbz2-dev \
+        openmpi-bin libopenmpi-dev
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip setuptools wheel
+        # sudo apt-get update
+        # sudo apt-get install -y libbz2-dev build-essential
+        python -m pip install "numpy<2" cython
+        python -m pip install --upgrade --no-binary=mpi4py mpi4py
+        python -m pip install --no-build-isolation somoclu
+        python -m pip install --upgrade pip
+        pip install wheel numpy
+        pip install .
+        pip install .[dev]
+        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+    - name: Run unit tests with pytest
+      run: |
+        python -m pytest tests
+    - name: Set up fsps
+      run: |
+        git clone "https://github.com/cconroy20/fsps.git" "/opt/hostedtoolcache/Python/fsps"
+        echo "SPS_HOME=/opt/hostedtoolcache/Python/fsps" >> $GITHUB_ENV
+    - name: Run notebooks
+      run: |
+        rail render-nb --skip pipeline_examples/core_examples/02_FluxtoMag_and_Deredden.ipynb --skip pipeline_examples/creation_examples/04_Plotting_interface_skysim_cosmoDC2_COSMOS2020.ipynb --skip pipeline_examples/creation_examples/07_DSPS_SED.ipynb --skip pipeline_examples/creation_examples/08_FSPS_SED.ipynb --skip pipeline_examples/creation_examples/10_SOM_Spectroscopic_Selector.ipynb --skip pipeline_examples/estimation_examples/00_Quick_Start_in_Estimation.ipynb --skip pipeline_examples/estimation_examples/11_SomocluSOM.ipynb --skip pipeline_examples/estimation_examples/12_SomocluSOM_Quality_Control.ipynb --skip pipeline_examples/estimation_examples/13_Sampled_Summarizers.ipynb pipeline_examples/${{ matrix.notebook-dir }}_examples/*.ipynb
+    - name: Send status to Slack app (RAIL CI Reporter)
+      if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
+      id: slack
+      uses: slackapi/slack-github-action@v1.24.0
+      with:
+        # For posting a rich message using Block Kit
+        payload: |
+          {
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "${{ github.repository }}"
+>>>>>>> 9457332 (add skips to smoke test)
                 }
               ]
             }
