@@ -1,0 +1,42 @@
+---
+name: 'Install rail'
+description: >
+  Install rail_bae and it dependencies using install_rail.py from
+  LSSTDESC/rail_setup (rail-packages=none installs only the pz-rail base
+  without any algorithm packages), then installs the local checkout on top.
+
+runs:
+  using: 'composite'
+  steps:
+    - name: System dependencies
+      shell: bash
+      run: |
+        sudo apt-get update
+
+    - name: Download install_rail.py
+      shell: bash
+      run: |
+        curl -fsSL -o install_rail.py \
+          https://raw.githubusercontent.com/LSSTDESC/rail_setup/main/install_rail.py
+
+    - name: Install base rail dependencies via install_rail.py
+      shell: bash
+      run: |
+        python install_rail.py \
+          --install-conda mamba \
+          --env-name rail_ci \
+          --rail-packages none \
+          --python-version ${{ inputs.python-version }} \
+          --install-devtools no
+
+    - name: Add conda environment to PATH
+      shell: bash
+      run: |
+        echo "${HOME}/mambaforge/envs/rail_ci/bin" >> $GITHUB_PATH
+
+    - name: Install local rail_base and dev extras
+      shell: bash
+      run: |
+        pip install .
+        pip install .[dev]
+        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi

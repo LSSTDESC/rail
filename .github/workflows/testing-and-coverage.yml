@@ -1,51 +1,35 @@
-# This workflow will install Python dependencies, run tests and report code coverage with a variety of Python versions
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-python-with-github-actions
-
+---
 name: Unit test and code coverage
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.11', '3.12', '3.13']
-
+        python-version: ['3.12', '3.13', '3.14']
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v4
-      with:
-        python-version: ${{ matrix.python-version }}
-    - name: System deps (MPI + build)
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends \
-        build-essential libbz2-dev \
-        openmpi-bin libopenmpi-dev
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip setuptools wheel
-        # sudo apt-get update
-        # sudo apt-get install -y libbz2-dev build-essential
-        python -m pip install "numpy<2" cython
-        python -m pip install --upgrade --no-binary=mpi4py mpi4py
-        python -m pip install --no-build-isolation somoclu
-        python -m pip install --upgrade pip
-        pip install wheel numpy
-        pip install .
-        pip install .[dev]
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-    - name: Run unit tests with pytest
-      run: |
-        python -m pytest tests --cov=hub --cov-report=xml
-    - name: Upload coverage report to codecov
-      uses: codecov/codecov-action@v4
-      with:
-        token: ${{ secrets.CODECOV_TOKEN }}
+      - uses: actions/checkout@v3
+        with:
+          fetch-tags: true
+          fetch-depth: 0
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install rail
+        uses: ./.github/actions/install-rail
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit tests with pytest
+        run: |
+          python -m pytest tests --cov=rail --cov-report=xml
+      - name: Upload coverage report to codecov
+        uses: codecov/codecov-action@v4
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
