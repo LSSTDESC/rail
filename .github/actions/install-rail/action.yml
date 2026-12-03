@@ -5,6 +5,11 @@ description: >
   LSSTDESC/rail_setup (rail-packages=none installs only the pz-rail base
   without any algorithm packages), then installs the local checkout on top.
 
+inputs:
+  python-version:
+    description: 'Python version to install'
+    required: true
+
 runs:
   using: 'composite'
   steps:
