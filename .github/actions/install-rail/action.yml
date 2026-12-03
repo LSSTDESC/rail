@@ -33,15 +33,11 @@ runs:
           --rail-packages none \
           --python-version ${{ inputs.python-version }} \
           --install-devtools no
-
+        . /home/runner/miniforge3/bin/activate
+        mamba run --name rail_ci pip install .
+        mamba run --name rail_ci pip install .[dev]
+        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
     - name: Add conda environment to PATH
       shell: bash
       run: |
         echo "${HOME}/mambaforge/envs/rail_ci/bin" >> $GITHUB_PATH
-
-    - name: Install local rail_base and dev extras
-      shell: bash
-      run: |
-        pip install .
-        pip install .[dev]
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi

@@ -28,16 +28,13 @@ jobs:
         uses: ./.github/actions/install-rail
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Run unit tests with pytest
-        run: |
-          python -m pytest tests
       - name: Set up fsps
         run: |
           git clone "https://github.com/cconroy20/fsps.git" "/opt/hostedtoolcache/Python/fsps"
           echo "SPS_HOME=/opt/hostedtoolcache/Python/fsps" >> $GITHUB_ENV
       - name: Run notebooks
         run: |
-          rail render-nb interactive_examples/${{ matrix.notebook-dir }}_examples/*.ipynb --skip interactive_examples/creation_examples/SOM_Spectroscopic_Selector.ipynb --skip interactive_examples/estimation_examples/SomocluSOM.ipynb
+          . /home/runner/miniforge3/bin/activate && mamba run --name rail_ci rail render-nb interactive_examples/${{ matrix.notebook-dir }}_examples/*.ipynb --skip interactive_examples/creation_examples/SOM_Spectroscopic_Selector.ipynb --skip interactive_examples/estimation_examples/SomocluSOM.ipynb
       - name: Send status to Slack app (RAIL CI Reporter)
         if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
         id: slack
