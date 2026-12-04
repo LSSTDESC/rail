@@ -39,11 +39,7 @@ jobs:
           echo "SPS_HOME=/opt/hostedtoolcache/Python/fsps" >> $GITHUB_ENV
       - name: Run notebooks
         run: |
-          . /home/runner/miniforge3/bin/activate && mamba run --name
-    rail_ci rail render-nb --skip
-    pipeline_examples/core_examples/02_FluxtoMag_and_Deredden.ipynb
-    --skip
-    pipeline_examples/creation_examples/04_Plotting_interface_skysim_cosmoDC2_COSMOS2020.ipynb --skip pipeline_examples/creation_examples/07_DSPS_SED.ipynb --skip pipeline_examples/creation_examples/08_FSPS_SED.ipynb --skip pipeline_examples/estimation_examples/10_YAW.ipynb pipeline_examples/${{ matrix.notebook-dir }}_examples/*.ipynb
+          . /home/runner/miniforge3/bin/activate && mamba run --name rail_ci rail render-nb --skip pipeline_examples/core_examples/02_FluxtoMag_and_Deredden.ipynb --skip pipeline_examples/creation_examples/04_Plotting_interface_skysim_cosmoDC2_COSMOS2020.ipynb --skip pipeline_examples/creation_examples/07_DSPS_SED.ipynb --skip pipeline_examples/creation_examples/08_FSPS_SED.ipynb --skip pipeline_examples/estimation_examples/10_YAW.ipynb pipeline_examples/${{ matrix.notebook-dir }}_examples/*.ipynb
       - name: Send status to Slack app (RAIL CI Reporter)
         if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
         id: slack
