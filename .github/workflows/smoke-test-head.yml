@@ -1,7 +1,5 @@
-# This workflow will run daily at 06:45.
-# It will install Python dependencies and run tests with a variety of Python versions.
-
-name: Unit test smoke test on source install of HEAD
+---
+name: Unit test smoke test
 
 on:
   schedule:
@@ -11,7 +9,6 @@ on:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -19,75 +16,65 @@ jobs:
         notebook-dir: ['core', 'creation', 'estimation', 'evaluation', 'goldenspike']
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v4
-      with:
-        python-version: ${{ matrix.python-version }}
-    - name: System deps (MPI + build)
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends \
-        build-essential libbz2-dev \
-        openmpi-bin libopenmpi-dev
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip setuptools wheel
-        # sudo apt-get update
-        # sudo apt-get install -y libbz2-dev build-essential
-        python -m pip install "numpy<2" cython
-        python -m pip install --upgrade --no-binary=mpi4py mpi4py
-        python -m pip install --no-build-isolation somoclu
-        python -m pip install --upgrade pip
-        pip install wheel numpy
-        pip install .[dev]
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-    - name: Source install
-      run: |
-        rail clone-source --package-file rail_packages.yml
-        rail install --from-source --package-file rail_packages.yml
-    - name: Set up fsps
-      run: |
-        git clone "https://github.com/cconroy20/fsps.git" "/opt/hostedtoolcache/Python/fsps"
-        echo "SPS_HOME=/opt/hostedtoolcache/Python/fsps" >> $GITHUB_ENV
-    - name: Run notebooks
-      run: |
-        rail render-nb --skip pipeline_examples/creation_examples/04_Plotting_interface_skysim_cosmoDC2_COSMOS2020.ipynb --skip pipeline_examples/creation_examples/07_DSPS_SED.ipynb --skip pipeline_examples/creation_examples/08_FSPS_SED.ipynb --skip pipeline_examples/creation_examples/10_SOM_Spectroscopic_Selector.ipynb --skip pipeline_examples/estimation_examples/00_Quick_Start_in_Estimation.ipynb  --skip pipeline_examples/estimation_examples/03_BPZ_lite_Custom_SEDs.ipynb --skip pipeline_examples/estimation_examples/12_SomocluSOM_Quality_Control.ipynb --skip pipeline_examples/estimation_examples/13_Sampled_Summarizers.ipynb pipeline_examples/${{ matrix.notebook-dir }}_examples/*.ipynb
-    - name: Send status to Slack app (RAIL CI Reporter)
-      if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
-      id: slack
-      uses: slackapi/slack-github-action@v1.24.0
-      with:
-        # For posting a rich message using Block Kit
-        payload: |
-          {
-            "blocks": [
-              {
-                "type": "header",
-                "text": {
-                  "type": "plain_text",
-                  "text": "${{ github.repository }}"
+      - uses: actions/checkout@v3
+        with:
+          fetch-tags: true
+          fetch-depth: 0
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install rail
+        uses: ./.github/actions/install-rail
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Source install
+        run: |
+          . /home/runner/miniforge3/bin/activate
+          mamba run --name rail_ci rail clone-source --package-file rail_packages.yml
+          mamba run --name rail_ci rail install --from-source --package-file rail_packages.yml
+      - name: Set up fsps
+        run: |
+          git clone "https://github.com/cconroy20/fsps.git" "/opt/hostedtoolcache/Python/fsps"
+          echo "SPS_HOME=/opt/hostedtoolcache/Python/fsps" >> $GITHUB_ENV
+      - name: Run notebooks
+        run: |
+          . /home/runner/miniforge3/bin/activate && mamba run --name rail_ci rail render-nb --skip pipeline_examples/creation_examples/04_Plotting_interface_skysim_cosmoDC2_COSMOS2020.ipynb --skip pipeline_examples/creation_examples/07_DSPS_SED.ipynb --skip pipeline_examples/creation_examples/08_FSPS_SED.ipynb --skip pipeline_examples/creation_examples/10_SOM_Spectroscopic_Selector.ipynb --skip pipeline_examples/estimation_examples/00_Quick_Start_in_Estimation.ipynb  --skip pipeline_examples/estimation_examples/03_BPZ_lite_Custom_SEDs.ipynb --skip pipeline_examples/estimation_examples/12_SomocluSOM_Quality_Control.ipynb --skip pipeline_examples/estimation_examples/13_Sampled_Summarizers.ipynb pipeline_examples/${{ matrix.notebook-dir }}_examples/*.ipynb
+      - name: Send status to Slack app (RAIL CI Reporter)
+        if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
+        id: slack
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          # For posting a rich message using Block Kit
+          payload: |
+            {
+              "blocks": [
+                {
+                  "type": "header",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "${{ github.repository }}"
+                  }
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "GitHub Action build result: *${{ job.status }}* :${{ job.status }}:"
+                  }
+                },
+                {
+                  "type": "divider"
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+                  }
                 }
-              },
-              {
-                "type": "section",
-                "text": {
-                  "type": "mrkdwn",
-                  "text": "GitHub Action build result: *${{ job.status }}* :${{ job.status }}:"
-                }
-              },
-              {
-                "type": "divider"
-              },
-              {
-                "type": "section",
-                "text": {
-                  "type": "mrkdwn",
-                  "text": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-                }
-              }
-            ]
-          }
-      env:
-        SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
