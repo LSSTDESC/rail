@@ -45,6 +45,7 @@ dev = [
     "seaborn",
     "corner",
     "pandas",
+    "numpydoc",
     "h5py",
     "matplotlib",
     "coverage",
