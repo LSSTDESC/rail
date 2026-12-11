@@ -17,7 +17,7 @@ jobs:
           - tests/hub/test_import.py
           - tests/hub/test_interactive.py
           - tests/hub/test_stages.py
-      exclude:
+        exclude:
         - python-version: '3.12'
           test-file: tests/hub/test_interactive.py
         - python-version: '3.12'
