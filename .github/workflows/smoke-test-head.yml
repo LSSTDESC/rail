@@ -8,12 +8,41 @@ on:
   workflow_dispatch:
 
 jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-tags: true
+          fetch-depth: 0
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+      - name: Cache conda env
+        id: cache-conda
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/miniforge3
+          key: conda-head-${{ runner.os }}-${{ github.run_id }}
+      - name: Install rail
+        if: steps.cache-conda.outputs.cache-hit != 'true'
+        uses: ./.github/actions/install-rail
+        with:
+          python-version: '3.12'
+      - name: Source install
+        if: steps.cache-conda.outputs.cache-hit != 'true'
+        run: |
+          . /home/runner/miniforge3/bin/activate
+          mamba run --name rail_ci rail clone-source --package-file rail_packages.yml
+          mamba run --name rail_ci rail install --from-source --package-file rail_packages.yml
+
   run-notebook:
+    needs: [install]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.12']
         notebook:
           - pipeline_examples/core_examples/00_Useful_Utilities.ipynb
           - pipeline_examples/core_examples/03_Hyperbolic_Magnitude.ipynb
@@ -54,19 +83,11 @@ jobs:
         with:
           fetch-tags: true
           fetch-depth: 0
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
+      - name: Restore conda env
+        uses: actions/cache@v4
         with:
-          python-version: ${{ matrix.python-version }}
-      - name: Install rail
-        uses: ./.github/actions/install-rail
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: Source install
-        run: |
-          . /home/runner/miniforge3/bin/activate
-          mamba run --name rail_ci rail clone-source --package-file rail_packages.yml
-          mamba run --name rail_ci rail install --from-source --package-file rail_packages.yml
+          path: /home/runner/miniforge3
+          key: conda-head-${{ runner.os }}-${{ github.run_id }}
       - name: Set up fsps
         run: |
           git clone "https://github.com/cconroy20/fsps.git" "/opt/hostedtoolcache/Python/fsps"
