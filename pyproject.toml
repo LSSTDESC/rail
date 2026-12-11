@@ -45,6 +45,7 @@ dev = [
     "seaborn",
     "corner",
     "pandas",
+    "numpydoc",
     "h5py",
     "matplotlib",
     "coverage",
@@ -64,6 +65,9 @@ docs = [
     "sphinx-click",
     "sphinx-design",
 ]
+
+[project.scripts]
+rail-render-notebooks = "rail.hub.render_notebooks:run_render_all_groups"
 
 [build-system]
 requires = [

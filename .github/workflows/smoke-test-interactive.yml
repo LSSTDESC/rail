@@ -8,33 +8,94 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  install:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ['3.12']
-        notebook-dir: ['core', 'creation', 'estimation', 'evaluation', 'goldenspike']
-
     steps:
       - uses: actions/checkout@v3
         with:
           fetch-tags: true
           fetch-depth: 0
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python 3.12
         uses: actions/setup-python@v4
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: '3.12'
+      - name: Cache conda env
+        id: cache-conda
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/miniforge3
+          key: conda-interactive-${{ runner.os }}-${{ github.run_id }}
       - name: Install rail
+        if: steps.cache-conda.outputs.cache-hit != 'true'
         uses: ./.github/actions/install-rail
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: '3.12'
+
+  run-notebook:
+    needs: [install]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        notebook:
+          - interactive_examples/core_examples/Hyperbolic_Magnitude.ipynb
+          - interactive_examples/creation_examples/Blending_Degrader.ipynb
+          - interactive_examples/creation_examples/Exploring_the_Effects_of_Degraders.ipynb
+          - interactive_examples/creation_examples/GridSelection_for_HSC.ipynb
+          - interactive_examples/creation_examples/Photometric_Realization.ipynb
+          - interactive_examples/creation_examples/Photometric_Realization_with_Other_Surveys.ipynb
+          - interactive_examples/creation_examples/Quick_Start_in_Creation.ipynb
+          - interactive_examples/creation_examples/SOM_Spectroscopic_Selector.ipynb
+          - interactive_examples/creation_examples/Spatial_Variability.ipynb
+          - interactive_examples/creation_examples/Spectroscopic_Selection_for_zCOSMOS.ipynb
+          - interactive_examples/creation_examples/True_Posterior.ipynb
+          - interactive_examples/estimation_examples/BPZ_lite.ipynb
+          - interactive_examples/estimation_examples/CMNN.ipynb
+          - interactive_examples/estimation_examples/DNF.ipynb
+          - interactive_examples/estimation_examples/Estimating_Redshifts_and_Comparing_Results_for_Different_Parameters.ipynb
+          - interactive_examples/estimation_examples/FlexZBoost_PDF_Representation_Comparison.ipynb
+          - interactive_examples/estimation_examples/GPz.ipynb
+          - interactive_examples/estimation_examples/LePhare_COSMOS.ipynb
+          - interactive_examples/estimation_examples/LePhare_LSST.ipynb
+          - interactive_examples/estimation_examples/NZDir.ipynb
+          - interactive_examples/estimation_examples/PZFlow.ipynb
+          - interactive_examples/estimation_examples/Quick_Start_in_Estimation.ipynb
+          - interactive_examples/estimation_examples/Running_with_different_data.ipynb
+          - interactive_examples/estimation_examples/Sampled_Summarizers.ipynb
+          - interactive_examples/estimation_examples/SomocluSOM.ipynb
+          - interactive_examples/estimation_examples/Using_Photometry_to_Estimate_Photometric_Redshifts.ipynb
+          - interactive_examples/estimation_examples/YAW.ipynb
+          - interactive_examples/evaluation_examples/Evaluation_by_Type.ipynb
+          - interactive_examples/evaluation_examples/Single_Evaluation.ipynb
+          - interactive_examples/goldenspike_examples/Goldenspike.ipynb
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-tags: true
+          fetch-depth: 0
+      - name: Restore conda env
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/miniforge3
+          key: conda-interactive-${{ runner.os }}-${{ github.run_id }}
       - name: Set up fsps
         run: |
           git clone "https://github.com/cconroy20/fsps.git" "/opt/hostedtoolcache/Python/fsps"
           echo "SPS_HOME=/opt/hostedtoolcache/Python/fsps" >> $GITHUB_ENV
-      - name: Run notebooks
+      - name: Run notebook
         run: |
-          . /home/runner/miniforge3/bin/activate && mamba run --name rail_ci rail render-nb interactive_examples/${{ matrix.notebook-dir }}_examples/*.ipynb --skip interactive_examples/core_examples/FluxtoMag_and_Deredden.ipynb --skip interactive_examples/creation_examples/FSPS_SED.ipynb --skip interactive_examples/creation_examples/DSPS_SED.ipynb
+          . /home/runner/miniforge3/bin/activate && mamba run --name rail_ci rail render-nb ${{ matrix.notebook }}
+
+  report:
+    runs-on: ubuntu-latest
+    needs: [run-notebook]
+    if: always()
+    steps:
+      - name: Check notebook results
+        if: ${{ needs.run-notebook.result != 'success' }}
+        run: |
+          echo "One or more notebooks failed"
+          exit 1
       - name: Send status to Slack app (RAIL CI Reporter)
         if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
         id: slack
