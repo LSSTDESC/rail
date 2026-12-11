@@ -65,6 +65,9 @@ docs = [
     "sphinx-design",
 ]
 
+[project.scripts]
+rail-render-notebooks = "rail.hub.render_notebooks:run_render_all_groups"
+
 [build-system]
 requires = [
     "setuptools>=62",      # Used to build and package the Python project
