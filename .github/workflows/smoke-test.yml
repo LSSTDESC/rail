@@ -8,13 +8,47 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  run-notebook:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ['3.12']
-        notebook-dir: ['core', 'creation', 'estimation', 'evaluation', 'goldenspike']
-
+        notebook:
+          - pipeline_examples/core_examples/00_Useful_Utilities.ipynb
+          - pipeline_examples/core_examples/03_Hyperbolic_Magnitude.ipynb
+          - pipeline_examples/core_examples/04_Iterate_Tabular_Data.ipynb
+          - pipeline_examples/core_examples/05_Build_Save_Load_Run_Pipeline.ipynb
+          - pipeline_examples/creation_examples/00_Quick_Start_in_Creation.ipynb
+          - pipeline_examples/creation_examples/01_Photometric_Realization.ipynb
+          - pipeline_examples/creation_examples/02_Photometric_Realization_with_Other_Surveys.ipynb
+          - pipeline_examples/creation_examples/03_GridSelection_for_HSC.ipynb
+          - pipeline_examples/creation_examples/05_True_Posterior.ipynb
+          - pipeline_examples/creation_examples/06_Blending_Degrader.ipynb
+          - pipeline_examples/creation_examples/09_Spatial_Variability.ipynb
+          - pipeline_examples/creation_examples/10_SOM_Spectroscopic_Selector.ipynb
+          - pipeline_examples/creation_examples/11_Spectroscopic_Selection_for_zCOSMOS.ipynb
+          - pipeline_examples/estimation_examples/00_Quick_Start_in_Estimation.ipynb
+          - pipeline_examples/estimation_examples/01_FlexZBoost_PDF_Representation_Comparison.ipynb
+          - pipeline_examples/estimation_examples/02_BPZ_lite.ipynb
+          - pipeline_examples/estimation_examples/03_BPZ_lite_Custom_SEDs.ipynb
+          - pipeline_examples/estimation_examples/04_CMNN.ipynb
+          - pipeline_examples/estimation_examples/05_DNF.ipynb
+          - pipeline_examples/estimation_examples/06_GPz.ipynb
+          - pipeline_examples/estimation_examples/07_NZDir.ipynb
+          - pipeline_examples/estimation_examples/08_NZDir_pipeline.ipynb
+          - pipeline_examples/estimation_examples/09_PZFlow.ipynb
+          - pipeline_examples/estimation_examples/10_YAW.ipynb
+          - pipeline_examples/estimation_examples/11_SomocluSOM.ipynb
+          - pipeline_examples/estimation_examples/12_SomocluSOM_Quality_Control.ipynb
+          - pipeline_examples/estimation_examples/13_Sampled_Summarizers.ipynb
+          - pipeline_examples/estimation_examples/14_LePhare_LSST.ipynb
+          - pipeline_examples/estimation_examples/15_LePhare_COSMOS.ipynb
+          - pipeline_examples/estimation_examples/16_Running_with_different_data.ipynb
+          - pipeline_examples/estimation_examples/17_BPZ_zeropoint_shifts_and_broad_types.ipynb
+          - pipeline_examples/evaluation_examples/00_Single_Evaluation.ipynb
+          - pipeline_examples/evaluation_examples/01_Evaluation_by_Type.ipynb
+          - pipeline_examples/goldenspike_examples/Goldenspike.ipynb
     steps:
       - uses: actions/checkout@v3
         with:
@@ -32,9 +66,20 @@ jobs:
         run: |
           git clone "https://github.com/cconroy20/fsps.git" "/opt/hostedtoolcache/Python/fsps"
           echo "SPS_HOME=/opt/hostedtoolcache/Python/fsps" >> $GITHUB_ENV
-      - name: Run notebooks
+      - name: Run notebook
         run: |
-          . /home/runner/miniforge3/bin/activate && mamba run --name rail_ci rail render-nb --skip pipeline_examples/core_examples/02_FluxtoMag_and_Deredden.ipynb --skip pipeline_examples/creation_examples/04_Plotting_interface_skysim_cosmoDC2_COSMOS2020.ipynb --skip pipeline_examples/creation_examples/07_DSPS_SED.ipynb --skip pipeline_examples/creation_examples/08_FSPS_SED.ipynb pipeline_examples/${{ matrix.notebook-dir }}_examples/*.ipynb
+          . /home/runner/miniforge3/bin/activate && mamba run --name rail_ci rail render-nb ${{ matrix.notebook }}
+
+  report:
+    runs-on: ubuntu-latest
+    needs: [run-notebook]
+    if: always()
+    steps:
+      - name: Check notebook results
+        if: ${{ needs.run-notebook.result != 'success' }}
+        run: |
+          echo "One or more notebooks failed"
+          exit 1
       - name: Send status to Slack app (RAIL CI Reporter)
         if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
         id: slack
